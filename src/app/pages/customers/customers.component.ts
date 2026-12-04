@@ -1,9 +1,30 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { AnalyticsService, Order } from '../../data/analytics.service';
+
+interface CustomerSummary {
+  name: string;
+  orders: number;
+  totalSpent: number;
+  lastOrder: string;
+}
+
+function summarize(orders: Order[]): CustomerSummary[] {
+  const byName = new Map<string, CustomerSummary>();
+  for (const o of orders) {
+    const c = byName.get(o.customer) ?? { name: o.customer, orders: 0, totalSpent: 0, lastOrder: o.date };
+    c.orders++;
+    if (o.status !== 'Refunded') c.totalSpent += o.amount;
+    if (o.date > c.lastOrder) c.lastOrder = o.date;
+    byName.set(o.customer, c);
+  }
+  return [...byName.values()].sort((a, b) => b.totalSpent - a.totalSpent);
+}
 
 @Component({
   selector: 'app-customers',
   standalone: true,
+  imports: [CurrencyPipe],
   template: `
     <div class="mx-auto max-w-7xl space-y-6">
       <div>
@@ -22,6 +43,8 @@ import { AnalyticsService, Order } from '../../data/analytics.service';
                 <tr>
                   <th scope="col" class="px-5 py-3 font-medium">Customer</th>
                   <th scope="col" class="px-5 py-3 text-right font-medium">Orders</th>
+                  <th scope="col" class="px-5 py-3 text-right font-medium">Total spent</th>
+                  <th scope="col" class="px-5 py-3 text-right font-medium">Last order</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -29,9 +52,11 @@ import { AnalyticsService, Order } from '../../data/analytics.service';
                   <tr class="hover:bg-slate-50">
                     <td class="px-5 py-3 font-medium text-slate-900">{{ customer.name }}</td>
                     <td class="px-5 py-3 text-right text-slate-700">{{ customer.orders }}</td>
+                    <td class="px-5 py-3 text-right text-slate-700">{{ customer.totalSpent | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+                    <td class="px-5 py-3 text-right text-slate-700">{{ customer.lastOrder }}</td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="2" class="px-5 py-10 text-center text-slate-600">No customers in your order history yet.</td></tr>
+                  <tr><td colspan="4" class="px-5 py-10 text-center text-slate-600">No customers in your order history yet.</td></tr>
                 }
               </tbody>
             </table>
@@ -44,15 +69,9 @@ import { AnalyticsService, Order } from '../../data/analytics.service';
 export class CustomersComponent {
   readonly loading = signal(true);
   readonly error = signal(false);
+  readonly customers = computed(() => summarize(this.orders()));
+
   private readonly orders = signal<Order[]>([]);
-  readonly customers = computed(() => {
-    const counts = new Map<string, number>();
-    for (const order of this.orders()) {
-      counts.set(order.customer, (counts.get(order.customer) ?? 0) + 1);
-    }
-    return Array.from(counts, ([name, orders]) => ({ name, orders }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  });
 
   constructor() {
     inject(AnalyticsService).getOrders().subscribe({
