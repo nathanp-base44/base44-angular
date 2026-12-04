@@ -25,6 +25,43 @@ export interface Order {
   date: string;
 }
 
+export interface FinancialTotals {
+  grossRevenue: number;
+  netRevenue: number;
+  pendingRevenue: number;
+  refundedRevenue: number;
+  orders: number;
+  paidOrders: number;
+  customers: number;
+  avgOrderValue: number;
+}
+
+export interface FinancialMonth {
+  month: string;
+  revenue: number;
+  refunds: number;
+  orders: number;
+}
+
+export interface FinancialCategory {
+  category: string;
+  revenue: number;
+  orders: number;
+}
+
+export interface FinancialStatus {
+  status: OrderStatus;
+  count: number;
+  amount: number;
+}
+
+export interface Financials {
+  totals: FinancialTotals;
+  monthly: FinancialMonth[];
+  byCategory: FinancialCategory[];
+  byStatus: FinancialStatus[];
+}
+
 /**
  * Analytics data source. Orders are fetched from the Postgres-backed API;
  * the chart helpers still return static sample data.
@@ -35,6 +72,10 @@ export class AnalyticsService {
 
   getOrders(): Observable<Order[]> {
     return this.http.get<Order[]>('/api/orders').pipe(shareReplay(1));
+  }
+
+  getFinancials(): Observable<Financials> {
+    return this.http.get<Financials>('/api/financials').pipe(shareReplay(1));
   }
 
   getMonthlyRevenue(): MonthlyRevenue[] {
